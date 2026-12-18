@@ -98,6 +98,7 @@
 
   <section class="wide" aria-labelledby="h-catalog">
     <h2 id="h-catalog">Catalog</h2>
+    <p class="help" id="catalog-source" role="status"></p>
     <div class="table-wrap" role="region" aria-labelledby="h-catalog" tabindex="0">
       <table>
         <thead><tr><th scope="col">SKU</th><th scope="col">Name</th><th scope="col">Roast</th><th scope="col">Bag size</th><th scope="col" class="price">Price per bag</th></tr></thead>
@@ -139,7 +140,20 @@
 
   $("received").value = localNow();
 
-  loadJSON("catalog.json").then((items) => {
+  // The catalog comes from Postgres through the web service.
+  // If the service is not running (static hosting), fall back to the file.
+  async function loadCatalog() {
+    try {
+      const data = await loadJSON("/api/catalog");
+      return { items: data.items, source: "Live from the Postgres catalog table." };
+    } catch (e) {
+      const items = await loadJSON("catalog.json");
+      return { items, source: "Database not reachable. Showing the catalog.json file." };
+    }
+  }
+
+  loadCatalog().then(({ items, source }) => {
+    $("catalog-source").textContent = source;
     $("catalog").innerHTML = items.map((p) =>
       `<tr><td class="sku">${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${esc(p.roast)}</td><td>${esc(p.bag)}</td><td class="price">₪${esc(p.price)}</td></tr>`
     ).join("");

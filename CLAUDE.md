@@ -22,6 +22,18 @@ Out of scope: payments, invoices, stock levels, sending anything to customers.
 | HOUSE-ESP-250 | House Espresso blend | 250 g |
 | DECAF-COL-1K | Decaf Colombia | 1 kg |
 
+- Catalog table in Postgres (Supabase), created by db/schema.sql and served at GET /api/catalog:
+
+```sql
+create table catalog (
+  sku   text primary key,
+  name  text not null,
+  roast text not null,
+  bag   text not null,
+  price integer not null check (price > 0)  -- per bag, ILS
+);
+```
+
 - Sample messages: sample-orders.json (6 messages, all received Sunday 6 December 2026)
 - Standing orders: Office Hub = 4 × ETH-YIR-1K, 2 × HOUSE-ESP-1K. Green Desk = 3 × COL-HUI-1K.
 - Order format:
@@ -53,8 +65,9 @@ If anything is missing or unclear: needs_clarification is true, questions lists 
 Full cases: expected-outputs.md.
 
 ## Build rules
-- Plain HTML, CSS and JavaScript. No frameworks, no build step.
-- Never put API keys or secrets in the code or the repo.
+- Page: plain HTML, CSS and JavaScript. No frameworks, no build step.
+- Web service: server.js (Node, Express, pg). Start with npm start.
+- The database connection string lives only in the DATABASE_URL environment variable. Never put it, or any API key, in the code or the repo.
 
 ## Not defined in the brief
 - What goes in notes (leave "").
