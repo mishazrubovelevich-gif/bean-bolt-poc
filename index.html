@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bean & Bolt order intake</title>
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #2b211a; --muted: #655547;
+    --line: #e6ddd2; --field: #8c7b6c; --accent: #8a4b22; --accent-soft: #f3e7dc;
+    --error: #a32020;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.45; background: var(--bg); color: var(--ink); }
+  header { background: var(--ink); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  header p { margin: 4px 0 0; color: #d9cbbd; font-size: 0.9rem; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 24px; grid-template-columns: 1fr 1fr; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; min-width: 0; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { margin: 0 0 12px; font-size: 1.05rem; }
+
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* Form */
+  label { display: block; font-weight: 600; margin: 14px 0 4px; font-size: 0.9rem; }
+  .help { color: var(--muted); font-size: 0.85rem; margin: 0 0 6px; }
+  input, textarea { width: 100%; padding: 11px 10px; border: 1px solid var(--field); border-radius: 6px; font: inherit; color: var(--ink); background: #fff; }
+  textarea { min-height: 160px; resize: vertical; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .btn { min-height: 44px; border-radius: 6px; padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); }
+  .btn.primary:hover { filter: brightness(1.1); }
+  .btn.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+  .btn.secondary:hover { background: var(--accent-soft); }
+  #result { margin-top: 16px; padding: 12px 14px; border-radius: 6px; background: var(--accent-soft); border-left: 4px solid var(--accent); }
+  #result:empty { display: none; }
+
+  /* Sample messages */
+  ul.samples { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .sample { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; min-height: 44px; }
+  .sample:hover { border-color: var(--accent); }
+  .sample[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .meta { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  .meta b { color: var(--ink); }
+  .msg { display: block; font-size: 0.92rem; }
+
+  /* Catalog */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  tbody tr:hover { background: var(--bg); }
+  td.sku { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; }
+  td.price, th.price { text-align: right; font-variant-numeric: tabular-nums; }
+  .error { color: var(--error); }
+
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; padding: 16px; gap: 16px; }
+    section { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bean & Bolt order intake</h1>
+  <p>Paste a customer's order message, check the result, then approve it for the roasting team.</p>
+</header>
+
+<main>
+  <section aria-labelledby="h-order">
+    <h2 id="h-order">New order</h2>
+    <form id="orderForm">
+      <label for="customer">Customer name</label>
+      <input id="customer" name="customer" autocomplete="off" required>
+
+      <label for="received">Received</label>
+      <p class="help" id="received-help">Orders before 14:00 can go out on the next delivery day.</p>
+      <input id="received" name="received" type="datetime-local" aria-describedby="received-help" required>
+
+      <label for="message">Order message</label>
+      <p class="help" id="message-help">Paste the WhatsApp or email text exactly as the customer wrote it.</p>
+      <textarea id="message" name="message" aria-describedby="message-help" required></textarea>
+
+      <div class="actions">
+        <button type="submit" class="btn primary">Submit order</button>
+        <button type="reset" class="btn secondary">Clear</button>
+      </div>
+    </form>
+    <div id="result" role="status" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="h-samples">
+    <h2 id="h-samples">Sample messages</h2>
+    <p class="help">Test data. Pick one to fill in the form.</p>
+    <ul class="samples" id="samples"><li>Loading…</li></ul>
+  </section>
+
+  <section class="wide" aria-labelledby="h-catalog">
+    <h2 id="h-catalog">Catalog</h2>
+    <div class="table-wrap" role="region" aria-labelledby="h-catalog" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">SKU</th><th scope="col">Name</th><th scope="col">Roast</th><th scope="col">Bag size</th><th scope="col" class="price">Price per bag</th></tr></thead>
+        <tbody id="catalog"><tr><td colspan="5">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const SERVER_HINT = " Open this page through a local web server, not as a file.";
+
+  async function loadJSON(path) {
+    let res;
+    try { res = await fetch(path); }
+    catch (e) { throw new Error(path + " could not be loaded." + SERVER_HINT); }
+    if (!res.ok) throw new Error(path + " could not be loaded (" + res.status + ").");
+    return res.json();
+  }
+
+  function localNow() {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
+
+  function formatReceived(iso) {
+    const d = new Date(iso);
+    const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    return day + ", " + time;
+  }
+
+  function clearSelection() {
+    document.querySelectorAll(".sample").forEach((b) => b.setAttribute("aria-pressed", "false"));
+  }
+
+  $("received").value = localNow();
+
+  loadJSON("catalog.json").then((items) => {
+    $("catalog").innerHTML = items.map((p) =>
+      `<tr><td class="sku">${esc(p.sku)}</td><td>${esc(p.name)}</td><td>${esc(p.roast)}</td><td>${esc(p.bag)}</td><td class="price">₪${esc(p.price)}</td></tr>`
+    ).join("");
+  }).catch((e) => { $("catalog").innerHTML = `<tr><td colspan="5" class="error">${esc(e.message)}</td></tr>`; });
+
+  loadJSON("sample-orders.json").then((orders) => {
+    const list = $("samples");
+    list.innerHTML = "";
+    orders.forEach((o) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sample";
+      btn.setAttribute("aria-pressed", "false");
+      btn.innerHTML = `<span class="meta"><b>${esc(o.customer)}</b> · ${esc(o.channel)} · ${esc(formatReceived(o.received_at))}</span><span class="msg">${esc(o.message)}</span>`;
+      btn.addEventListener("click", () => {
+        $("customer").value = o.customer;
+        $("received").value = o.received_at;
+        $("message").value = o.message;
+        clearSelection();
+        btn.setAttribute("aria-pressed", "true");
+        $("result").textContent = "";
+      });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }).catch((e) => { $("samples").innerHTML = `<li class="error">${esc(e.message)}</li>`; });
+
+  // Editing the form by hand means it no longer matches the highlighted sample.
+  ["customer", "received", "message"].forEach((id) => $(id).addEventListener("input", () => {
+    clearSelection();
+    $("result").textContent = "";
+  }));
+
+  $("orderForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    $("result").textContent = "Order processing is connected in Session 2.";
+  });
+
+  $("orderForm").addEventListener("reset", () => {
+    clearSelection();
+    $("result").textContent = "";
+    setTimeout(() => { $("received").value = localNow(); $("customer").focus(); }, 0);
+  });
+</script>
+</body>
+</html>
